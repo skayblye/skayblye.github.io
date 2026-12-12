@@ -1,461 +1,59 @@
-<div id="reader-workbench" class="workbench" hidden>
-  <!-- Menú flotante al seleccionar texto -->
-  <div id="selection-popover" class="selection-popover" hidden>
-    <button type="button" id="btn-highlight" title="Subrayar selección">✦ Subrayar</button>
-    <span class="sep"></span>
-    <button type="button" id="btn-clip" title="Enviar a la papelera lateral">⧉ Guardar fragmento</button>
+---
+import '../styles/readerWorkbench.css';
+interface Props {
+  postId?: string;
+}
+
+const { postId = '' } = Astro.props;
+---
+<!-- Botón flotante que aparece al seleccionar texto -->
+<button
+  type="button"
+  id="hl-floating-btn"
+  class="hl-floating-btn"
+  hidden
+>
+  ✎ Subrayar
+</button>
+
+<!-- Píldora inferior derecha -->
+<button
+  type="button"
+  id="workbench-toggle"
+  class="workbench-pill"
+  aria-expanded="false"
+  aria-controls="workbench-drawer"
+>
+  <span class="pill-icon" aria-hidden="true">❐</span>
+  <span>Fragmentos</span>
+  <span id="workbench-count" class="pill-count">0</span>
+</button>
+
+<!-- Panel lateral de fragmentos guardados -->
+<aside
+  id="workbench-drawer"
+  class="workbench-drawer"
+  data-post-id={postId}
+  aria-label="Fragmentos subrayados"
+  hidden
+>
+  <div class="drawer-header">
+    <div>
+      <h3>Fragmentos</h3>
+      <p>Notas guardadas localmente en este artículo</p>
+    </div>
+    <button type="button" id="workbench-close" class="icon-btn" aria-label="Cerrar panel">✕</button>
   </div>
 
-  <!-- Pestaña lateral para abrir/cerrar la papelera -->
-  <button
-    type="button"
-    id="bin-toggle"
-    class="bin-toggle"
-    aria-expanded="false"
-    aria-controls="clip-drawer"
-    title="Ver fragmentos copiados"
-  >
-    <span class="bin-icon">⧉</span>
-    <span class="bin-label">Fragmentos</span>
-    <span id="bin-count" class="bin-count">0</span>
-  </button>
+  <div id="workbench-list" class="drawer-list"></div>
 
-  <!-- Papelera / Portapapeles lateral -->
-  <aside id="clip-drawer" class="clip-drawer" aria-label="Fragmentos copiados">
-    <div class="drawer-header">
-      <div>
-        <strong>Fragmentos</strong>
-        <small>Texto copiado o guardado</small>
-      </div>
-      <div class="drawer-actions">
-        <button type="button" id="btn-clear-clips" class="ghost-btn" title="Vaciar papelera">Limpiar</button>
-        <button type="button" id="btn-close-drawer" class="ghost-btn" aria-label="Cerrar">✕</button>
-      </div>
-    </div>
-
-    <div id="clip-list" class="clip-list">
-      <p class="empty-state">Copia cualquier texto o comando del artículo (Ctrl+C) o selecciona un párrafo para guardarlo aquí.</p>
-    </div>
-  </aside>
-</div>
+  <div class="drawer-footer">
+    <button type="button" id="workbench-clear-all" class="clear-all-btn" hidden>
+      Borrar todos
+    </button>
+  </div>
+</aside>
 
 <script>
-  const workbench = document.getElementById('reader-workbench');
-  const prose = document.querySelector('.prose');
-  const popover = document.getElementById('selection-popover');
-  const btnHighlight = document.getElementById('btn-highlight');
-  const btnClip = document.getElementById('btn-clip');
-  const binToggle = document.getElementById('bin-toggle');
-  const binCount = document.getElementById('bin-count');
-  const drawer = document.getElementById('clip-drawer');
-  const clipList = document.getElementById('clip-list');
-  const btnClearClips = document.getElementById('btn-clear-clips');
-  const btnCloseDrawer = document.getElementById('btn-close-drawer');
-
-  if (workbench && prose) {
-    // Muestra la herramienta solo cuando hay JS disponible
-    workbench.hidden = false;
-
-    const STORAGE_KEY = `clips:${window.location.pathname}`;
-    let clips: Array<{ id: string; text: string; time: string }> = [];
-
-    try {
-      clips = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    } catch {
-      clips = [];
-    }
-
-    function saveClips() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(clips));
-      } catch {
-        // Ignora si el navegador bloquea storage en modo privado estricto
-      }
-    }
-
-    function renderClips() {
-      if (!clipList || !binCount) return;
-      binCount.textContent = String(clips.length);
-
-      if (clips.length === 0) {
-        clipList.innerHTML =
-          '<p class="empty-state">Copia cualquier texto o comando del artículo (Ctrl+C) o selecciona un párrafo para guardarlo aquí.</p>';
-        return;
-      }
-
-      clipList.innerHTML = '';
-      clips.forEach((item) => {
-        const card = document.createElement('div');
-        card.className = 'clip-card';
-
-        const pre = document.createElement('p');
-        pre.className = 'clip-text';
-        pre.textContent = item.text;
-
-        const footer = document.createElement('div');
-        footer.className = 'clip-meta';
-        footer.innerHTML = `<span>${item.time}</span>`;
-
-        const copyBtn = document.createElement('button');
-        copyBtn.type = 'button';
-        copyBtn.className = 'mini-btn';
-        copyBtn.textContent = 'Copiar';
-        copyBtn.addEventListener('click', async () => {
-          await navigator.clipboard?.writeText(item.text);
-          copyBtn.textContent = '✓ Listo';
-          setTimeout(() => (copyBtn.textContent = 'Copiar'), 1200);
-        });
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'mini-btn danger';
-        delBtn.textContent = '✕';
-        delBtn.title = 'Eliminar fragmento';
-        delBtn.addEventListener('click', () => {
-          clips = clips.filter((c) => c.id !== item.id);
-          saveClips();
-          renderClips();
-        });
-
-        const btns = document.createElement('div');
-        btns.className = 'clip-btns';
-        btns.append(copyBtn, delBtn);
-
-        footer.append(btns);
-        card.append(pre, footer);
-        clipList.append(card);
-      });
-    }
-
-    function addClip(rawText: string) {
-      const text = rawText.trim();
-      if (!text) return;
-      // Evita duplicados consecutivos idénticos
-      if (clips[0]?.text === text) return;
-
-      const time = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-      clips.unshift({ id: crypto.randomUUID(), text, time });
-      if (clips.length > 30) clips.pop();
-      saveClips();
-      renderClips();
-    }
-
-    // 1. Captura automática al copiar texto dentro del artículo (Ctrl+C)
-    prose.addEventListener('copy', () => {
-      const selected = window.getSelection()?.toString() || '';
-      if (selected.trim()) addClip(selected);
-    });
-
-    // 2. Menú flotante al seleccionar texto con el ratón
-    let currentRange: Range | null = null;
-
-    document.addEventListener('selectionchange', () => {
-      const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !popover) {
-        if (popover) popover.hidden = true;
-        currentRange = null;
-        return;
-      }
-
-      const range = sel.getRangeAt(0);
-      if (!prose.contains(range.commonAncestorContainer)) {
-        popover.hidden = true;
-        currentRange = null;
-        return;
-      }
-
-      currentRange = range.cloneRange();
-      const rect = range.getBoundingClientRect();
-      popover.hidden = false;
-      popover.style.top = `${Math.max(12, rect.top + window.scrollY - 46)}px`;
-      popover.style.left = `${Math.min(
-        window.innerWidth - 230,
-        Math.max(12, rect.left + rect.width / 2 - 105)
-      )}px`;
-    });
-
-    // Subrayar texto seleccionado
-    btnHighlight?.addEventListener('click', () => {
-      if (!currentRange) return;
-      try {
-        const mark = document.createElement('mark');
-        mark.className = 'star-highlight';
-        mark.title = 'Clic para quitar subrayado';
-        mark.addEventListener('click', () => {
-          const parent = mark.parentNode;
-          while (mark.firstChild) parent?.insertBefore(mark.firstChild, mark);
-          parent?.removeChild(mark);
-        });
-        currentRange.surroundContents(mark);
-      } catch {
-        // Si la selección cruza múltiples etiquetas HTML, extraemos y envolvemos
-        const fragment = currentRange.extractContents();
-        const mark = document.createElement('mark');
-        mark.className = 'star-highlight';
-        mark.appendChild(fragment);
-        currentRange.insertNode(mark);
-      }
-      window.getSelection()?.removeAllRanges();
-      if (popover) popover.hidden = true;
-    });
-
-    // Guardar selección en la papelera lateral
-    btnClip?.addEventListener('click', () => {
-      const text = currentRange?.toString() || '';
-      if (text.trim()) {
-        addClip(text);
-        drawer?.classList.add('is-open');
-        binToggle?.setAttribute('aria-expanded', 'true');
-      }
-      window.getSelection()?.removeAllRanges();
-      if (popover) popover.hidden = true;
-    });
-
-    // Abrir / cerrar papelera lateral
-    binToggle?.addEventListener('click', () => {
-      const open = drawer?.classList.toggle('is-open');
-      binToggle.setAttribute('aria-expanded', String(Boolean(open)));
-    });
-
-    btnCloseDrawer?.addEventListener('click', () => {
-      drawer?.classList.remove('is-open');
-      binToggle?.setAttribute('aria-expanded', 'false');
-    });
-
-    btnClearClips?.addEventListener('click', () => {
-      clips = [];
-      saveClips();
-      renderClips();
-    });
-
-    renderClips();
-  }
+  import '../scripts/readerWorkbench.ts';
 </script>
-
-<style>
-  /* Subrayado estilo marcador estelar dentro de .prose */
-  :global(.prose mark.star-highlight) {
-    background: rgba(251, 191, 36, 0.22);
-    color: #fef3c7;
-    border-bottom: 1.5px solid var(--star-gold);
-    padding: 0.05rem 0.2rem;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background 0.2s ease;
-  }
-
-  :global(.prose mark.star-highlight:hover) {
-    background: rgba(251, 191, 36, 0.34);
-  }
-
-  .selection-popover {
-    position: absolute;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    background: rgba(12, 15, 23, 0.96);
-    border: 1px solid var(--star-gold);
-    border-radius: 999px;
-    padding: 0.25rem 0.45rem;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
-  }
-
-  .selection-popover[hidden] {
-    display: none;
-  }
-
-  .selection-popover button {
-    background: transparent;
-    border: none;
-    color: var(--text);
-    font-size: 0.8rem;
-    padding: 0.3rem 0.6rem;
-    cursor: pointer;
-    border-radius: 999px;
-    white-space: nowrap;
-  }
-
-  .selection-popover button:hover {
-    background: rgba(251, 191, 36, 0.16);
-    color: var(--star-gold);
-  }
-
-  .selection-popover .sep {
-    width: 1px;
-    height: 14px;
-    background: var(--border);
-  }
-
-  /* Botón lateral flotante */
-  .bin-toggle {
-    position: fixed;
-    right: 1.25rem;
-    bottom: 1.5rem;
-    z-index: 30;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.55rem;
-    background: rgba(12, 15, 23, 0.92);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 0.6rem 0.95rem;
-    border-radius: 999px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
-    transition: border-color 0.2s ease;
-  }
-
-  .bin-toggle:hover {
-    border-color: var(--star-blue);
-  }
-
-  .bin-icon {
-    color: var(--star-blue);
-  }
-
-  .bin-count {
-    font-family: ui-monospace, monospace;
-    font-size: 0.75rem;
-    background: rgba(96, 165, 250, 0.16);
-    color: var(--star-blue);
-    padding: 0.08rem 0.45rem;
-    border-radius: 999px;
-  }
-
-  /* Cajón lateral derecho */
-  .clip-drawer {
-    position: fixed;
-    top: 4.5rem;
-    right: 1.25rem;
-    bottom: 4.75rem;
-    width: min(320px, calc(100vw - 2.5rem));
-    z-index: 35;
-    display: flex;
-    flex-direction: column;
-    background: rgba(10, 13, 20, 0.95);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.7);
-    transform: translateX(calc(100% + 2rem));
-    opacity: 0;
-    pointer-events: none;
-    transition: transform 0.25s ease, opacity 0.25s ease;
-  }
-
-  .clip-drawer.is-open {
-    transform: translateX(0);
-    opacity: 1;
-    pointer-events: auto;
-  }
-
-  .drawer-header {
-    padding: 0.9rem 1rem;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .drawer-header strong {
-    display: block;
-    font-size: 0.92rem;
-  }
-
-  .drawer-header small {
-    color: var(--muted);
-    font-size: 0.74rem;
-  }
-
-  .drawer-actions {
-    display: flex;
-    gap: 0.4rem;
-  }
-
-  .ghost-btn {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 0.74rem;
-    padding: 0.22rem 0.5rem;
-    border-radius: 6px;
-    cursor: pointer;
-  }
-
-  .ghost-btn:hover {
-    color: var(--text);
-    border-color: var(--muted);
-  }
-
-  .clip-list {
-    padding: 0.85rem;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 0.65rem;
-    flex: 1;
-  }
-
-  .empty-state {
-    color: var(--muted);
-    font-size: 0.82rem;
-    line-height: 1.5;
-    text-align: center;
-    margin: auto 0;
-    padding: 1rem;
-  }
-
-  :global(.clip-card) {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
-    padding: 0.65rem 0.75rem;
-  }
-
-  :global(.clip-text) {
-    margin: 0 0 0.5rem;
-    font-size: 0.82rem;
-    font-family: ui-monospace, monospace;
-    color: var(--text-soft);
-    white-space: pre-wrap;
-    word-break: break-word;
-    max-height: 110px;
-    overflow-y: auto;
-  }
-
-  :global(.clip-meta) {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 0.7rem;
-    color: var(--muted);
-  }
-
-  :global(.clip-btns) {
-    display: flex;
-    gap: 0.35rem;
-  }
-
-  :global(.mini-btn) {
-    background: rgba(96, 165, 250, 0.12);
-    border: 1px solid rgba(96, 165, 250, 0.25);
-    color: var(--star-blue);
-    font-size: 0.7rem;
-    padding: 0.15rem 0.45rem;
-    border-radius: 5px;
-    cursor: pointer;
-  }
-
-  :global(.mini-btn.danger) {
-    background: transparent;
-    border-color: var(--border);
-    color: var(--muted);
-  }
-
-  :global(.mini-btn.danger:hover) {
-    color: var(--star-red);
-    border-color: var(--star-red);
-  }
-</style>

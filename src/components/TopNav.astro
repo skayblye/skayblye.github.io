@@ -1,19 +1,30 @@
 ---
 import { SITE_TITLE } from '../consts';
+
 interface Props {
   fixed?: boolean;
+  hideBrand?: boolean;
   backHref?: string;
   backLabel?: string;
 }
-const { fixed = false, backHref, backLabel = '← Constelación' } = Astro.props;
+
+const {
+  fixed = false,
+  hideBrand = false,
+  backHref,
+  backLabel = '← Constelación',
+} = Astro.props;
 ---
 
-<header class:list={['top-nav', { 'is-fixed': fixed }]}>
+<header class:list={['top-nav', { 'is-fixed': fixed }]} transition:name="top-bar">
   {backHref ? (
     <a href={backHref} class="nav-muted">{backLabel}</a>
-  ) : (
+  ) : !hideBrand ? (
     <a href="/" class="brand-name">{SITE_TITLE}</a>
+  ) : (
+    <span aria-hidden="true"></span>
   )}
+
   <nav class="nav-links">
     <a href="/blog">Archivo</a>
     <a href="/about">Acerca</a>
@@ -39,9 +50,40 @@ const { fixed = false, backHref, backLabel = '← Constelación' } = Astro.props
     z-index: 10;
     pointer-events: none;
   }
-  .top-nav.is-fixed a { pointer-events: auto; }
-  a { color: var(--muted); text-decoration: none; font-size: 0.94rem; }
-  a:hover { color: var(--text); }
-  .brand-name { color: var(--text); font-weight: 600; font-size: 1.05rem; }
-  .nav-links { display: flex; gap: 1.35rem; font-family: ui-monospace, monospace; }
+  .top-nav.is-fixed a {
+    pointer-events: auto;
+  }
+  a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.94rem;
+  }
+  a:hover {
+    color: var(--text);
+  }
+  .brand-name {
+    color: var(--text);
+    font-weight: 600;
+    font-size: 1.05rem;
+  }
+  .nav-links {
+    display: flex;
+    gap: 1.35rem;
+    font-family: ui-monospace, monospace;
+  }
+  ::view-transition-group(top-bar) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (max-width: 640px) {
+  .top-nav.is-fixed {
+    padding: 0.95rem 1.1rem;
+  }
+  .nav-links {
+    gap: 1rem;
+  }
+  a {
+    font-size: 0.88rem;
+  }
+}
 </style>

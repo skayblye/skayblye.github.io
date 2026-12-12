@@ -2,6 +2,7 @@
 import type { CollectionEntry } from 'astro:content';
 import { SITE_TITLE } from '../consts';
 import { getStarStage, formatDate } from '../utils/constellation';
+import { ClientRouter } from 'astro:transitions';
 import TopNav from '../components/TopNav.astro';
 import '../styles/theme.css';
 import ReaderWorkbench from '../components/ReaderWorkbench.astro';
@@ -21,6 +22,7 @@ const stage = getStarStage(pubDate);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <title>{title} · {SITE_TITLE}</title>
+    <ClientRouter />
   </head>
   <body class={`theme-${stage.id}`}>
     <NebulaSky events={false} fadeBottom />

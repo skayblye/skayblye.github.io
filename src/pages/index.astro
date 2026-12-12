@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
-import { SITE_TITLE, SITE_DESCRIPTION } from '../consts';
 import { buildConstellation } from '../utils/constellation';
 import NebulaSky from '../components/NebulaSky.astro';
+import { ClientRouter } from 'astro:transitions';
 import TopNav from '../components/TopNav.astro';
 import SearchDock from '../components/SearchDock.astro';
 import '../styles/theme.css';
@@ -19,52 +19,93 @@ const { nodes, edges } = buildConstellation(posts);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={SITE_DESCRIPTION} />
-    <title>{SITE_TITLE}</title>
+    <ClientRouter />
   </head>
   <body style="overflow: hidden;">
     <NebulaSky />
-  <TopNav fixed />
+  <TopNav fixed hideBrand />
 
     <aside class="star-legend" aria-label="Ciclo de vida de las entradas">
       <span><i class="swatch gold"></i> Nueva</span>
       <span><i class="swatch blue"></i> Media</span>
       <span><i class="swatch red"></i> Veterana</span>
       <span><i class="swatch dwarf"></i> Antigua</span>
+      <button type="button" id="toggle-lines-btn" class="lines-toggle" aria-pressed="false">
+    ⌗ Hilos
+  </button>
     </aside>
 
     <main class="sky-stage" aria-label="Constelación de artículos">
-      <svg class="constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="constellation-lines lines-desktop" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         {edges.map((edge) => (
           <line
-            x1={edge.x1}
-            y1={edge.y1}
-            x2={edge.x2}
-            y2={edge.y2}
+            x1={edge.dx1}
+            y1={edge.dy1}
+            x2={edge.dx2}
+            y2={edge.dy2}
             data-from={edge.from}
             data-to={edge.to}
           />
         ))}
       </svg>
 
-      {nodes.map((node) => (
-        <a
-          href={node.href}
-          class={`star-node stage-${node.stage.id}`}
-          style={`left: ${node.x}%; top: ${node.y}%; --delay: ${node.delay};`}
-          data-id={node.id}
-          data-search={`${node.title} ${node.description} ${node.tags.join(' ')} ${node.stage.id}`.toLowerCase()}
-          title={`${node.title} (${node.dateFormatted} · ${node.stage.label})`}
-        >
-          <span class="star-core" aria-hidden="true"></span>
-          <span class="star-label">{node.title}</span>
-          <span class="star-meta">
-            {node.dateFormatted}
-            {node.tags.length > 0 && ` · #${node.tags.join(' #')}`}
-          </span>
-        </a>
-      ))}
+      <svg class="constellation-lines lines-mobile" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {edges.map((edge) => (
+          <line
+            x1={edge.mx1}
+            y1={edge.my1}
+            x2={edge.mx2}
+            y2={edge.my2}
+            data-from={edge.from}
+            data-to={edge.to}
+          />
+        ))}
+      </svg>
+
+      {nodes.map((node) => {
+        const layer = node.z > 40 ? 'front' : node.z > -140 ? 'mid' : 'back';
+        return (
+          <a
+            href={node.href}
+            class={`star-node stage-${node.stage.id}`}
+            style={`--dx: ${node.dx}%; --dy: ${node.dy}%; --mx: ${node.mx}%; --my: ${node.my}%; --tz: ${node.z}px; --depth-scale: ${Math.max(0.78, Math.min(1.18, node.depth * 0.85))};`}
+            data-id={node.id}
+            data-z={node.z}
+            data-depth={node.depth}
+            data-layer={layer}
+            data-dx={node.dx}
+            data-dy={node.dy}
+            data-mx={node.mx}
+            data-my={node.my}
+            data-title={node.title}
+            data-desc={node.description}
+            data-date={node.dateFormatted}
+            data-stage={node.stage.id}
+            data-stage-label={node.stage.label}
+            data-tags={node.tags.join(',')}
+            data-search={`${node.title} ${node.description} ${node.tags.join(' ')} ${node.stage.id}`.toLowerCase()}
+          >
+            <span class="star-core" aria-hidden="true"></span>
+            <span class="star-label">{node.title}</span>
+            <span class="star-meta">
+              {node.dateFormatted}
+              {node.tags.length > 0 && ` · #${node.tags.join(' #')}`}
+            </span>
+          </a>
+        );
+      })}
     </main>
+
+    <!-- Panel HUD de vista previa (solo visible en pantallas grandes) -->
+    <aside id="star-preview" class="star-preview" aria-live="polite" hidden>
+      <div class="preview-header">
+        <span class="preview-stage" id="preview-stage"></span>
+        <span class="preview-date" id="preview-date"></span>
+      </div>
+      <h2 class="preview-title" id="preview-title"></h2>
+      <p class="preview-desc" id="preview-desc"></p>
+      <div class="preview-tags" id="preview-tags"></div>
+    </aside>
 
     <SearchDock
   nodes={nodes.map((n) => ({
@@ -77,22 +118,7 @@ const { nodes, edges } = buildConstellation(posts);
   }))}
 />
 
-    <script>
-      const nodeEls = Array.from(document.querySelectorAll<HTMLAnchorElement>('.star-node'));
-      const lineEls = Array.from(document.querySelectorAll<SVGLineElement>('.constellation-lines line'));
-
-      nodeEls.forEach((node) => {
-        node.addEventListener('mouseenter', () => {
-          const id = node.dataset.id;
-          lineEls.forEach((line) => {
-            line.classList.toggle('is-highlighted', line.dataset.from === id || line.dataset.to === id);
-          });
-        });
-        node.addEventListener('mouseleave', () => {
-          lineEls.forEach((line) => line.classList.remove('is-highlighted'));
-        });
-      });
-    </script>
+   <script src="../scripts/constellationSky.ts"></script>
 
   </body>
 </html>

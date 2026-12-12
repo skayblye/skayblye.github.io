@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import { SITE_TITLE, SITE_DESCRIPTION } from '../../consts';
 import { getStarStage, formatDate } from '../../utils/constellation';
+import { ClientRouter } from 'astro:transitions';
 import TopNav from '../../components/TopNav.astro';
 import NebulaSky from '../../components/NebulaSky.astro';
 import '../../styles/theme.css';
@@ -10,6 +11,24 @@ import '../../styles/indexBlog.css';
 const posts = (await getCollection('blog')).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
 );
+
+// Conteo de entradas por año (ordenado del más reciente al más antiguo)
+const yearCounts = new Map<string, number>();
+// Conteo de entradas por tag (ordenado por frecuencia)
+const tagCounts = new Map<string, number>();
+
+for (const post of posts) {
+  const year = post.data.pubDate.getFullYear().toString();
+  yearCounts.set(year, (yearCounts.get(year) ?? 0) + 1);
+
+  const normalizedTags = (post.data.tags ?? []).map((t) => t.toLowerCase().trim());
+  for (const tag of normalizedTags) {
+    if (tag) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+}
+
+const yearsList = Array.from(yearCounts.entries()).sort((a, b) => Number(b[0]) - Number(a[0]));
+const tagsList = Array.from(tagCounts.entries()).sort((a, b) => b[1] - a[1]);
 ---
 
 <!doctype html>
@@ -19,6 +38,7 @@ const posts = (await getCollection('blog')).sort(
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={SITE_DESCRIPTION} />
     <title>Archivo · {SITE_TITLE}</title>
+    <ClientRouter />
   </head>
   <body>
     <NebulaSky />
@@ -26,53 +46,293 @@ const posts = (await getCollection('blog')).sort(
     <div class="page-layer">
       <TopNav backHref="/" backLabel="← Constelación" />
 
-      <main class="archive-main">
-        <h1>Archivo estelar</h1>
-        <p class="subtitle">Todas las bitácoras y notas ordenadas desde las más recientes hasta las enanas blancas.</p>
-
-        <ul class="archive-list">
-          {posts.map((post) => {
-            const stage = getStarStage(post.data.pubDate);
-            const tags = post.data.tags ?? [];
-            return (
-              <li
-                class="archive-item"
-                data-search={`${post.data.title} ${post.data.description} ${tags.join(' ')}`.toLowerCase()}
-              >
-                <a href={`/blog/${post.id}/`} class="item-link">
-                  <span class={`star-indicator stage-${stage.id}`} aria-hidden="true"></span>
-                  <div class="item-body">
-                    <div class="item-top">
-                      <h2>{post.data.title}</h2>
-                      <time datetime={post.data.pubDate.toISOString()}>
-                        {formatDate(post.data.pubDate)}
-                      </time>
-                    </div>
-                    <p>{post.data.description}</p>
-                    {tags.length > 0 && (
-                      <div class="item-tags">
-                        {tags.map((t) => <span>#{t}</span>)}
-                      </div>
-                    )}
-                  </div>
+      <div class="archive-layout">
+        <!-- Columna izquierda: Años -->
+        <aside class="archive-sidebar sidebar-left" aria-label="Filtrar por año">
+          <div class="sidebar-card">
+            <h2 class="sidebar-title">Cronología</h2>
+            <ul class="facet-list">
+              <li>
+                <a href="/blog" class="facet-btn is-active" data-filter-year="">
+                  <span>Todos los años</span>
+                  <span class="facet-count">{posts.length}</span>
                 </a>
               </li>
-            );
-          })}
-        </ul>
-      </main>
+              {yearsList.map(([year, count]) => (
+                <li>
+                  <a href={`/blog?year=${year}`} class="facet-btn" data-filter-year={year}>
+                    <span>{year}</span>
+                    <span class="facet-count">{count}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+
+        <!-- Columna central: Buscador + Lista de artículos -->
+        <main class="archive-main">
+          <header class="archive-header">
+            <h1>Archivo estelar</h1>
+            <p class="subtitle">Bitácoras técnicas ordenadas cronológicamente.</p>
+          </header>
+
+          <!-- Buscador tradicional + filtros rápidos de etapa -->
+          <form class="archive-search-box" action="/blog" method="get" role="search">
+            <div class="search-input-wrap">
+              <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <input
+                id="archive-search-input"
+                name="q"
+                type="search"
+                placeholder="Buscar por título, comando, tema o #tag..."
+                autocomplete="off"
+                aria-label="Buscar en el archivo"
+              />
+              <button type="button" id="archive-clear-btn" class="clear-btn" hidden>
+                Limpiar
+              </button>
+            </div>
+
+            <div class="stage-filter-bar" aria-label="Filtrar por antigüedad">
+              <button type="button" class="stage-pill" data-filter-stage="gold">
+                <i class="dot gold"></i> Nuevas
+              </button>
+              <button type="button" class="stage-pill" data-filter-stage="blue">
+                <i class="dot blue"></i> Media
+              </button>
+              <button type="button" class="stage-pill" data-filter-stage="red">
+                <i class="dot red"></i> Veterana
+              </button>
+              <button type="button" class="stage-pill" data-filter-stage="dwarf">
+                <i class="dot dwarf"></i> Antigua
+              </button>
+            </div>
+          </form>
+
+          <div id="active-filter-status" class="filter-status" hidden>
+            <span id="filter-status-text"></span>
+            <button type="button" id="reset-all-filters" class="reset-link">✕ Restablecer</button>
+          </div>
+
+          <ul class="archive-list">
+            {posts.map((post) => {
+              const stage = getStarStage(post.data.pubDate);
+              const year = post.data.pubDate.getFullYear().toString();
+              const tags = (post.data.tags ?? []).map((t) => t.toLowerCase().trim());
+
+              return (
+                <li
+                  class="archive-item"
+                  data-year={year}
+                  data-tags={tags.join(',')}
+                  data-stage={stage.id}
+                  data-search={`${post.data.title} ${post.data.description} ${tags.join(' ')} ${year}`.toLowerCase()}
+                >
+                  <a href={`/blog/${post.id}/`} class="item-link">
+                    <span class={`star-indicator stage-${stage.id}`} aria-hidden="true"></span>
+                    <div class="item-body">
+                      <div class="item-top">
+                        <h2>{post.data.title}</h2>
+                        <time datetime={post.data.pubDate.toISOString()}>
+                          {formatDate(post.data.pubDate)}
+                        </time>
+                      </div>
+                      <p>{post.data.description}</p>
+                      {tags.length > 0 && (
+                        <div class="item-tags">
+                          {tags.map((t) => <span>#{t}</span>)}
+                        </div>
+                      )}
+                    </div>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+
+          <p id="no-results-msg" class="no-results" hidden>
+            No hay bitácoras que coincidan con esa combinación de filtros.
+          </p>
+        </main>
+
+        <!-- Columna derecha: Tags -->
+        <aside class="archive-sidebar sidebar-right" aria-label="Filtrar por etiqueta">
+          <div class="sidebar-card">
+            <h2 class="sidebar-title">Etiquetas</h2>
+            {tagsList.length > 0 ? (
+              <ul class="facet-list">
+                <li>
+                  <a href="/blog" class="facet-btn is-active" data-filter-tag="">
+                    <span>Todas</span>
+                    <span class="facet-count">{posts.length}</span>
+                  </a>
+                </li>
+                {tagsList.map(([tag, count]) => (
+                  <li>
+                    <a href={`/blog?tag=${encodeURIComponent(tag)}`} class="facet-btn" data-filter-tag={tag}>
+                      <span class="tag-name">#{tag}</span>
+                      <span class="facet-count">{count}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p class="empty-facets">Aún no hay etiquetas definidas.</p>
+            )}
+          </div>
+        </aside>
+      </div>
     </div>
 
     <script>
-      const params = new URLSearchParams(window.location.search);
-      const q = (params.get('q') || '').trim().replace(/^#/, '').toLowerCase();
-      if (q) {
-        document.querySelectorAll<HTMLLIElement>('.archive-item').forEach((item) => {
-          const match = (item.dataset.search || '').includes(q);
-          item.style.display = match ? '' : 'none';
-        });
-      }
-    </script>
+      document.addEventListener('astro:page-load', () => {
+        const searchInput = document.getElementById('archive-search-input') as HTMLInputElement | null;
+        const clearBtn = document.getElementById('archive-clear-btn');
+        const resetAllBtn = document.getElementById('reset-all-filters');
+        const statusBar = document.getElementById('active-filter-status');
+        const statusText = document.getElementById('filter-status-text');
+        const noResultsMsg = document.getElementById('no-results-msg');
 
+        const items = Array.from(document.querySelectorAll<HTMLLIElement>('.archive-item'));
+        const yearLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-filter-year]'));
+        const tagLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-filter-tag]'));
+        const stageBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-filter-stage]'));
+
+        if (!items.length) return;
+
+        // Estado actual tomado desde la URL
+        const params = new URLSearchParams(window.location.search);
+        const state = {
+          q: (params.get('q') || '').trim(),
+          year: (params.get('year') || '').trim(),
+          tag: (params.get('tag') || '').trim().toLowerCase(),
+          stage: (params.get('stage') || '').trim().toLowerCase(),
+        };
+
+        if (searchInput && state.q) searchInput.value = state.q;
+
+        function syncUrl() {
+          const next = new URLSearchParams();
+          if (state.q) next.set('q', state.q);
+          if (state.year) next.set('year', state.year);
+          if (state.tag) next.set('tag', state.tag);
+          if (state.stage) next.set('stage', state.stage);
+
+          const qs = next.toString();
+          const newUrl = qs ? `${window.location.pathname}?${qs}` : window.location.pathname;
+          window.history.replaceState({}, '', newUrl);
+        }
+
+        function applyFilters() {
+          const cleanQ = state.q.replace(/^#/, '').toLowerCase();
+          let visibleCount = 0;
+
+          items.forEach((item) => {
+            const itemYear = item.dataset.year || '';
+            const itemTags = (item.dataset.tags || '').split(',').filter(Boolean);
+            const itemStage = item.dataset.stage || '';
+            const itemHay = item.dataset.search || '';
+
+            const matchQ = !cleanQ || itemHay.includes(cleanQ);
+            const matchYear = !state.year || itemYear === state.year;
+            const matchTag = !state.tag || itemTags.includes(state.tag);
+            const matchStage = !state.stage || itemStage === state.stage;
+
+            const show = matchQ && matchYear && matchTag && matchStage;
+            item.hidden = !show;
+            if (show) visibleCount++;
+          });
+
+          // Actualizar estado activo en barras laterales y píldoras
+          yearLinks.forEach((link) => {
+            link.classList.toggle('is-active', (link.dataset.filterYear || '') === state.year);
+          });
+
+          tagLinks.forEach((link) => {
+            link.classList.toggle('is-active', (link.dataset.filterTag || '') === state.tag);
+          });
+
+          stageBtns.forEach((btn) => {
+            btn.classList.toggle('is-active', (btn.dataset.filterStage || '') === state.stage);
+          });
+
+          const hasAnyFilter = Boolean(state.q || state.year || state.tag || state.stage);
+          if (clearBtn) clearBtn.hidden = !state.q;
+          if (statusBar) statusBar.hidden = !hasAnyFilter;
+          if (noResultsMsg) noResultsMsg.hidden = visibleCount > 0;
+
+          if (statusText && hasAnyFilter) {
+            const parts: string[] = [];
+            if (state.year) parts.push(`Año: ${state.year}`);
+            if (state.tag) parts.push(`#${state.tag}`);
+            if (state.stage) parts.push(`Etapa: ${state.stage}`);
+            if (state.q) parts.push(`"${state.q}"`);
+            statusText.textContent = `Mostrando ${visibleCount} de ${items.length} (${parts.join(' · ')})`;
+          }
+
+          syncUrl();
+        }
+
+        searchInput?.addEventListener('input', (e) => {
+          state.q = (e.target as HTMLInputElement).value.trim();
+          applyFilters();
+        });
+
+        document.querySelector('.archive-search-box')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+        });
+
+        clearBtn?.addEventListener('click', () => {
+          state.q = '';
+          if (searchInput) {
+            searchInput.value = '';
+            searchInput.focus();
+          }
+          applyFilters();
+        });
+
+        yearLinks.forEach((link) => {
+          link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const val = link.dataset.filterYear || '';
+            state.year = state.year === val ? '' : val;
+            applyFilters();
+          });
+        });
+
+        tagLinks.forEach((link) => {
+          link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const val = link.dataset.filterTag || '';
+            state.tag = state.tag === val ? '' : val;
+            applyFilters();
+          });
+        });
+
+        stageBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.filterStage || '';
+            state.stage = state.stage === val ? '' : val;
+            applyFilters();
+          });
+        });
+
+        resetAllBtn?.addEventListener('click', () => {
+          state.q = '';
+          state.year = '';
+          state.tag = '';
+          state.stage = '';
+          if (searchInput) searchInput.value = '';
+          applyFilters();
+        });
+
+        // Aplica filtros iniciales si venía ?q=, ?year= o ?tag= en la URL
+        applyFilters();
+      });
+    </script>
   </body>
 </html>
