@@ -1,7 +1,8 @@
 ---
 title: 'First post'
 description: 'Lorem ipsum dolor sit amet'
-pubDate: 'Jul 08 2022'
+pubDate: 'Dec 04 2026'
+tags: ['tor']
 heroImage: '../../assets/blog-placeholder-3.jpg'
 ---
 

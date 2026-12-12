@@ -1,0 +1,100 @@
+     .page-layer {
+        position: relative;
+        z-index: 1;
+      }
+
+      .archive-main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 1rem 1.25rem 5rem;
+      }
+
+      h1 {
+        margin: 0 0 0.4rem;
+        font-size: 2rem;
+      }
+
+      .subtitle {
+        margin: 0 0 2rem;
+        color: var(--muted);
+      }
+
+      .archive-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.9rem;
+      }
+
+      .item-link {
+        display: flex;
+        align-items: flex-start;
+        gap: 1rem;
+        padding: 1.15rem 1.25rem;
+        background: rgba(13, 16, 27, 0.78);
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(34, 41, 61, 0.85);
+        border-radius: 12px;
+        text-decoration: none;
+        color: inherit;
+        transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+      }
+
+      .item-link:hover {
+        background: rgba(18, 22, 37, 0.88);
+        border-color: var(--star-gold);
+        transform: translateY(-2px);
+      }
+
+      .star-indicator {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        margin-top: 0.45rem;
+        flex-shrink: 0;
+      }
+      .stage-gold { background: var(--star-gold); box-shadow: 0 0 12px var(--star-gold); }
+      .stage-blue { background: var(--star-blue); box-shadow: 0 0 10px var(--star-blue); }
+      .stage-red { background: var(--star-red); }
+      .stage-dwarf { background: var(--star-dwarf); opacity: 0.7; }
+
+      .item-body {
+        width: 100%;
+      }
+
+      .item-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 1rem;
+        flex-wrap: wrap;
+      }
+
+      .item-top h2 {
+        margin: 0;
+        font-size: 1.15rem;
+      }
+
+      .item-top time {
+        font-size: 0.8rem;
+        font-family: ui-monospace, monospace;
+        color: var(--muted);
+      }
+
+      .item-body p {
+        margin: 0.4rem 0 0;
+        color: var(--muted);
+        font-size: 0.94rem;
+        line-height: 1.5;
+      }
+
+      .item-tags {
+        display: flex;
+        gap: 0.5rem;
+        margin-top: 0.65rem;
+        font-size: 0.78rem;
+        font-family: ui-monospace, monospace;
+        color: var(--star-blue);
+      }

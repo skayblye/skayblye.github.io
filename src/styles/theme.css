@@ -1,0 +1,35 @@
+:root {
+  --bg: #040509;
+  --surface: #0d101b;
+  --surface-2: #141926;
+  --border: #22293d;
+  --text: #f1f5ff;
+  --text-soft: #cbd5e1;
+  --muted: #98a4c4;
+
+  --star-gold: #fbbf24;
+  --star-blue: #60a5fa;
+  --star-red: #fb7185;
+  --star-dwarf: #cbd5e1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.nebula-bg {
+  background-image:
+    radial-gradient(ellipse 42% 34% at 28% 36%, rgba(251, 191, 36, 0.13), transparent 70%),
+    radial-gradient(ellipse 48% 38% at 72% 32%, rgba(56, 189, 248, 0.16), transparent 72%),
+    radial-gradient(ellipse 55% 42% at 52% 62%, rgba(99, 102, 241, 0.17), transparent 75%),
+    radial-gradient(ellipse 36% 28% at 68% 68%, rgba(244, 63, 94, 0.10), transparent 70%),
+    radial-gradient(circle at 50% 48%, #0b0f1d 0%, #05070d 65%, #020306 100%);
+}

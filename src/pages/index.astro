@@ -1,59 +1,98 @@
 ---
-import BaseHead from '../components/BaseHead.astro';
-import Footer from '../components/Footer.astro';
-import Header from '../components/Header.astro';
-import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
+import { getCollection } from 'astro:content';
+import { SITE_TITLE, SITE_DESCRIPTION } from '../consts';
+import { buildConstellation } from '../utils/constellation';
+import NebulaSky from '../components/NebulaSky.astro';
+import TopNav from '../components/TopNav.astro';
+import SearchDock from '../components/SearchDock.astro';
+import '../styles/theme.css';
+import '../styles/constellationIndex.css';
+
+const posts = (await getCollection('blog')).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf()
+);
+const { nodes, edges } = buildConstellation(posts);
 ---
 
 <!doctype html>
-<html lang="en">
-	<head>
-		<BaseHead title={SITE_TITLE} description={SITE_DESCRIPTION} />
-	</head>
-	<body>
-		<Header />
-		<main>
-			<h1>🧑‍🚀 Hello, Astronaut!</h1>
-			<p>
-				Welcome to the official <a href="https://astro.build/">Astro</a> blog starter template. This
-				template serves as a lightweight, minimally-styled starting point for anyone looking to
-				build a personal website, blog, or portfolio with Astro.
-			</p>
-			<p>
-				This template comes with a few integrations already configured in your{' '}
-				<code>astro.config.mjs</code> file. You can customize your setup with{' '}
-				<a href="https://astro.build/integrations">Astro Integrations</a> to add tools like
-				Tailwind, React, or Vue to your project.
-			</p>
-			<p>Here are a few ideas on how to get started with the template:</p>
-			<ul>
-				<li>
-					Edit this page in <code>src/pages/index.astro</code>
-				</li>
-				<li>
-					Edit the site header items in <code>src/components/Header.astro</code>
-				</li>
-				<li>
-					Add your name to the footer in <code>src/components/Footer.astro</code>
-				</li>
-				<li>
-					Check out the included blog posts in <code>src/content/blog/</code>
-				</li>
-				<li>
-					Customize the blog post page layout in <code>src/layouts/BlogPost.astro</code>
-				</li>
-			</ul>
-			<p>
-				Have fun! If you get stuck, remember to{' '}
-				<a href="https://docs.astro.build/">read the docs</a> or{' '}
-				<a href="https://astro.build/chat">join us on Discord</a> to ask questions.
-			</p>
-			<p>
-				Looking for a blog template with a bit more personality? Check out{' '}
-				<a href="https://github.com/Charca/astro-blog-template">astro-blog-template</a> by{' '}
-				<a href="https://twitter.com/Charca">Maxi Ferreira</a>.
-			</p>
-		</main>
-		<Footer />
-	</body>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={SITE_DESCRIPTION} />
+    <title>{SITE_TITLE}</title>
+  </head>
+  <body style="overflow: hidden;">
+    <NebulaSky />
+  <TopNav fixed />
+
+    <aside class="star-legend" aria-label="Ciclo de vida de las entradas">
+      <span><i class="swatch gold"></i> Nueva</span>
+      <span><i class="swatch blue"></i> Media</span>
+      <span><i class="swatch red"></i> Veterana</span>
+      <span><i class="swatch dwarf"></i> Antigua</span>
+    </aside>
+
+    <main class="sky-stage" aria-label="Constelación de artículos">
+      <svg class="constellation-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {edges.map((edge) => (
+          <line
+            x1={edge.x1}
+            y1={edge.y1}
+            x2={edge.x2}
+            y2={edge.y2}
+            data-from={edge.from}
+            data-to={edge.to}
+          />
+        ))}
+      </svg>
+
+      {nodes.map((node) => (
+        <a
+          href={node.href}
+          class={`star-node stage-${node.stage.id}`}
+          style={`left: ${node.x}%; top: ${node.y}%; --delay: ${node.delay};`}
+          data-id={node.id}
+          data-search={`${node.title} ${node.description} ${node.tags.join(' ')} ${node.stage.id}`.toLowerCase()}
+          title={`${node.title} (${node.dateFormatted} · ${node.stage.label})`}
+        >
+          <span class="star-core" aria-hidden="true"></span>
+          <span class="star-label">{node.title}</span>
+          <span class="star-meta">
+            {node.dateFormatted}
+            {node.tags.length > 0 && ` · #${node.tags.join(' #')}`}
+          </span>
+        </a>
+      ))}
+    </main>
+
+    <SearchDock
+  nodes={nodes.map((n) => ({
+    id: n.id,
+    href: n.href,
+    title: n.title,
+    tags: n.tags,
+    stageId: n.stage.id,
+    dateFormatted: n.dateFormatted,
+  }))}
+/>
+
+    <script>
+      const nodeEls = Array.from(document.querySelectorAll<HTMLAnchorElement>('.star-node'));
+      const lineEls = Array.from(document.querySelectorAll<SVGLineElement>('.constellation-lines line'));
+
+      nodeEls.forEach((node) => {
+        node.addEventListener('mouseenter', () => {
+          const id = node.dataset.id;
+          lineEls.forEach((line) => {
+            line.classList.toggle('is-highlighted', line.dataset.from === id || line.dataset.to === id);
+          });
+        });
+        node.addEventListener('mouseleave', () => {
+          lineEls.forEach((line) => line.classList.remove('is-highlighted'));
+        });
+      });
+    </script>
+
+  </body>
 </html>
